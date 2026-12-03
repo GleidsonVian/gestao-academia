@@ -12,6 +12,18 @@ const TOM: Record<Assinatura["estado"], string> = {
 };
 const FORMAS = [["pix", "Pix"], ["boleto", "Boleto"], ["cartao", "Cartão"], ["transferencia", "Transferência"], ["dinheiro", "Dinheiro"], ["cortesia", "Cortesia"], ["outro", "Outro"]];
 const hoje = () => new Date().toISOString().slice(0, 10);
+const somaDias = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Mostra, antes de salvar, para quando o acesso vai (mesma regra do servidor: soma a partir do vencimento atual, ou de hoje se já venceu). */
+function previaAcesso(a: AcademiaAdmin, dias: string, estender: boolean): string {
+  if (!estender) return "O acesso NÃO muda: o pagamento só é registrado no histórico.";
+  const n = Number(dias);
+  if (!Number.isInteger(n) || n < 1 || n > 366) return "Informe quantos dias de acesso este pagamento libera (de 1 a 366).";
+  const vigente = !!a.acesso_ate && a.acesso_ate >= hoje();
+  const base = vigente ? a.acesso_ate! : hoje();
+  const origem = a.acesso_ate ? (vigente ? `a partir do vencimento atual (${fmtData(a.acesso_ate)})` : `a partir de hoje, porque o acesso venceu em ${fmtData(a.acesso_ate)}`) : "a partir de hoje (hoje não há vencimento)";
+  return `Ao salvar, o acesso passa a ser até ${fmtData(somaDias(base, n))}: +${n} dia(s) ${origem}. A situação fica Ativa.`;
+}
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const paraNumero = (t: string) => Number(t.replace(/\./g, "").replace(",", "."));
 const reais = (c: number | null) => (c ? (c / 100).toFixed(2).replace(".", ",") : "");
@@ -41,9 +53,10 @@ export default function Admin() {
 
   if (!me!.usuario.is_superadmin) return <Navigate to="/" replace />;
 
-  async function agir(fn: () => Promise<unknown>, ok = "") {
+  // `ok` pode ser um texto fixo ou uma função que monta o texto com o resultado (ex.: a nova data de acesso)
+  async function agir<T>(fn: () => Promise<T>, ok: string | ((r: T) => string) = "") {
     setErro(""); setMsg("");
-    try { await fn(); setMsg(ok); carregar(); } catch (e) { setErro((e as Error).message); }
+    try { const r = await fn(); setMsg(typeof ok === "function" ? ok(r) : ok); carregar(); } catch (e) { setErro((e as Error).message); }
   }
   const bloquear = (a: AcademiaAdmin) => {
     if (!confirm(`Bloquear o acesso de "${a.nome}" agora?`)) return;
@@ -71,12 +84,13 @@ export default function Admin() {
     agir(async () => {
       const v = paraNumero(pg.valor || "0");
       if (Number.isNaN(v) || v < 0) throw new Error("Valor inválido");
-      const r = await api.post<{ pagamento_id: number }>(`/admin/academias/${a.id}/pago`, {
+      const r = await api.post<{ pagamento_id: number; acesso_ate: string | null }>(`/admin/academias/${a.id}/pago`, {
         valor: v, forma: pg.forma, dias: Number(pg.dias) || 30, data_pagamento: pg.data, observacao: pg.obs || null, estender: pg.estender,
       });
       if (arquivo) await enviarArquivo(`/admin/pagamentos/${r.pagamento_id}/comprovante`, arquivo);
       setPagando(null);
-    }, `Pagamento de "${a.nome}" registrado${arquivo ? " com comprovante" : ""}.`);
+      return r;
+    }, (r) => `Pagamento de "${a.nome}" registrado${arquivo ? " com comprovante" : ""}. ${pg.estender ? `Acesso agora até ${fmtData(r.acesso_ate)}.` : "O vencimento não foi alterado."}`);
 
   const delta = rec && rec.mes_anterior > 0 ? Math.round(((rec.mes_atual - rec.mes_anterior) / rec.mes_anterior) * 100) : null;
   const maximo = rec ? Math.max(...rec.serie.map((s) => s.total_centavos), 1) : 1;
@@ -174,8 +188,9 @@ export default function Admin() {
               </label>
               <label className="check">
                 <input type="checkbox" checked={pg.estender} onChange={(e) => setPg({ ...pg, estender: e.target.checked })} />
-                Estender o acesso (desmarque para só registrar um pagamento que já foi considerado no vencimento)
+                Somar estes dias ao acesso ao salvar (desmarque só para registrar um pagamento antigo, que já foi considerado no vencimento)
               </label>
+              <div className="faixa" style={{ marginBottom: ".75rem" }}>{previaAcesso(a, pg.dias, pg.estender)}</div>
               <div className="acoes">
                 <button className="primario" onClick={() => registrarPagamento(a)}>Salvar pagamento</button>
                 <button onClick={() => setPagando(null)}>Cancelar</button>
