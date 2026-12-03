@@ -90,6 +90,15 @@ class ChamadaIn(BaseModel):
     marcacoes: list[MarcacaoIn]
 
 
+class ChamadaDiaIn(BaseModel):
+    """Chamada livre: informa a data (e a turma) e o app cria ou reaproveita a aula sozinho."""
+    data: date
+    turma_id: int | None = None
+    hora: str | None = Field(default=None, pattern="^[0-9]{2}:[0-9]{2}$")
+    marcacoes: list[MarcacaoIn]
+    reativar: bool = False  # confirma fazer a chamada numa aula marcada como cancelada
+
+
 class AvaliacaoIn(BaseModel):
     data: date | None = None
     notas: dict[str, float] = Field(min_length=1)

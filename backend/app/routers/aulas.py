@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Aluno, Aula, Registro, Turma, Usuario
-from ..schemas import AulaIn, AulasRecorrentesIn, ChamadaIn
+from ..schemas import AulaIn, AulasRecorrentesIn, ChamadaDiaIn, ChamadaIn
 from ..security import usuario_atual
 from ..servicos import contagens_por_aluno, percentual
 
@@ -125,23 +125,92 @@ def ver_chamada(aula_id: int, u: Usuario = Depends(usuario_atual), db: Session =
     }
 
 
+def _alunos_validos(db: Session, u: Usuario, marcacoes) -> set[int]:
+    """Só entram alunos desta academia (ids de fora são ignorados)."""
+    ids = {m.aluno_id for m in marcacoes}
+    return set(db.scalars(select(Aluno.id).where(Aluno.academia_id == u.academia_id, Aluno.id.in_(ids))))
+
+
+def _grava_registros(db: Session, aula: Aula, marcacoes, validos: set[int]) -> int:
+    """Grava ou atualiza a chamada de cada aluno. Se o mesmo aluno vier duas vezes, vale a última marcação."""
+    por_aluno = {m.aluno_id: m.status for m in marcacoes if m.aluno_id in validos}
+    existentes = {r.aluno_id: r for r in db.scalars(select(Registro).where(Registro.aula_id == aula.id))}
+    for aluno_id, status in por_aluno.items():
+        if aluno_id in existentes:
+            existentes[aluno_id].status = status
+        else:
+            db.add(Registro(aula_id=aula.id, aluno_id=aluno_id, status=status))
+    return len(por_aluno)
+
+
 @router.post("/aulas/{aula_id}/chamada")
 def salvar_chamada(aula_id: int, body: ChamadaIn, u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
     a = _aula(db, u, aula_id)
-    if a.status != "realizada":
-        raise HTTPException(409, "A chamada só pode ser feita em aulas marcadas como realizadas")
-    ids = {m.aluno_id for m in body.marcacoes}
-    validos = set(db.scalars(select(Aluno.id).where(Aluno.academia_id == u.academia_id, Aluno.id.in_(ids))))
-    existentes = {r.aluno_id: r for r in db.scalars(select(Registro).where(Registro.aula_id == a.id))}
-    for m in body.marcacoes:
-        if m.aluno_id not in validos:
-            continue
-        if m.aluno_id in existentes:
-            existentes[m.aluno_id].status = m.status
-        else:
-            db.add(Registro(aula_id=a.id, aluno_id=m.aluno_id, status=m.status))
+    if a.status == "cancelada":
+        raise HTTPException(409, "Esta aula está marcada como cancelada. Reative-a no calendário para fazer a chamada.")
+    a.status = "realizada"  # fazer a chamada já conta a aula como realizada (sem passo extra no calendário)
+    _grava_registros(db, a, body.marcacoes, _alunos_validos(db, u, body.marcacoes))
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- chamada livre (por data e turma)
+def _alunos_chamada(db: Session, u: Usuario, turma_id: int | None) -> list[Aluno]:
+    q = select(Aluno).where(Aluno.academia_id == u.academia_id, Aluno.status.in_(["ativo", "afastado"]))
+    if turma_id:
+        q = q.where(Aluno.turma_id == turma_id)
+    return list(db.scalars(q.order_by(Aluno.nome)).all())
+
+
+def _aula_do_dia(db: Session, u: Usuario, dia: date, turma_id: int | None) -> Aula | None:
+    """A aula daquele dia e turma. Se houver mais de uma, a não cancelada tem preferência (e a mais cedo)."""
+    q = select(Aula).where(Aula.academia_id == u.academia_id, Aula.data == dia,
+                           Aula.turma_id.is_(None) if turma_id is None else Aula.turma_id == turma_id)
+    aulas = db.scalars(q.order_by(Aula.hora)).all()
+    return next((a for a in aulas if a.status != "cancelada"), aulas[0] if aulas else None)
+
+
+@router.get("/chamada")
+def chamada_do_dia(data: date | None = None, turma_id: int | None = None, u: Usuario = Depends(usuario_atual),
+                   db: Session = Depends(get_db)):
+    """Lista de chamada de um dia (e turma), mesmo que a aula ainda não exista no calendário."""
+    dia, turma_id = data or date.today(), turma_id or None
+    _valida_turma(db, u, turma_id)
+    a = _aula_do_dia(db, u, dia, turma_id)
+    alunos = _alunos_chamada(db, u, turma_id)
+    marcados = dict(db.execute(select(Registro.aluno_id, Registro.status).where(Registro.aula_id == a.id)).all()) if a else {}
+    freq = contagens_por_aluno(db, [x.id for x in alunos])
+    return {
+        "data": dia, "aula": _dict(a) if a else None,
+        "alunos": [{"id": x.id, "nome": x.nome, "apelido": x.apelido, "graduacao": x.graduacao, "situacao": x.status,
+                    "status": marcados.get(x.id), "frequencia": freq[x.id]} for x in alunos],
+    }
+
+
+@router.post("/chamada")
+def salvar_chamada_do_dia(body: ChamadaDiaIn, u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
+    """Salva a chamada informando só a data (e a turma). A aula é criada, ou reaproveitada se já estiver no calendário,
+    e passa a contar como realizada automaticamente."""
+    if body.data > date.today():
+        raise HTTPException(422, "Não dá para fazer a chamada de uma data futura")
+    turma_id = body.turma_id or None
+    _valida_turma(db, u, turma_id)
+    validos = _alunos_validos(db, u, body.marcacoes)
+    if not validos:
+        raise HTTPException(422, "Marque ao menos um aluno")
+    a = _aula_do_dia(db, u, body.data, turma_id)
+    if a and a.status == "cancelada" and not body.reativar:
+        raise HTTPException(409, "Esta aula está marcada como cancelada. Confirme para fazer a chamada mesmo assim.")
+    if a is None:
+        a = Aula(academia_id=u.academia_id, turma_id=turma_id, data=body.data, hora=body.hora, titulo="Aula", status="realizada")
+        db.add(a)
+        db.flush()
+    else:
+        a.status = "realizada"
+        a.hora = a.hora or body.hora
+    salvos = _grava_registros(db, a, body.marcacoes, validos)
+    db.commit()
+    return {"aula": _dict(a), "salvos": salvos}
 
 
 @router.get("/relatorios/frequencia")

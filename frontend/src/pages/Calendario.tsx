@@ -4,6 +4,8 @@ import { api, fmtData, type Aula, type Turma } from "../api";
 import AvisoAula from "../components/AvisoAula";
 
 const hoje = () => new Date().toISOString().slice(0, 10);
+/** Hoje no fuso do aparelho (para saber se uma aula ainda é futura). */
+const hojeLocal = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]; // índice 0 = segunda (igual ao back-end)
 const maisDias = (d: string, n: number) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -63,9 +65,12 @@ export default function Calendario() {
     <>
       <div className="topo">
         <h1>Calendário de aulas</h1>
-        <button className="primario" onClick={() => setAberto(!aberto)}>+ Adicionar aula</button>
+        <span className="acoes" style={{ marginTop: 0 }}>
+          <button onClick={() => nav("/chamada")}>Fazer chamada</button>
+          <button className="primario" onClick={() => setAberto(!aberto)}>+ Adicionar aula</button>
+        </span>
       </div>
-      <p className="mudo">Uma aula programada não conta na frequência. Só depois de marcada como <b>realizada</b> ela libera a chamada e entra no cálculo. Aulas canceladas ficam fora.</p>
+      <p className="mudo">Você <b>não precisa</b> marcar a aula como realizada: ao salvar a chamada, a aula entra aqui sozinha e passa a contar na frequência. O calendário serve para programar as aulas e avisar quando uma for cancelada. Aulas canceladas ficam fora do cálculo.</p>
 
       {aviso && <p className="ok-texto">{aviso}</p>}
 
@@ -119,7 +124,8 @@ export default function Calendario() {
                   </select>
                   {a.status === "cancelada"
                     ? <button className="primario" onClick={() => setAvisando(avisando === a.id ? null : a.id)}>Avisar responsáveis</button>
-                    : <button disabled={a.status !== "realizada"} onClick={() => nav(`/chamada?aula=${a.id}`)}>Chamada</button>}
+                    : <button disabled={a.data > hojeLocal()} title={a.data > hojeLocal() ? "A chamada só pode ser feita a partir do dia da aula" : undefined}
+                        onClick={() => nav(`/chamada?data=${a.data}&turma=${a.turma_id ?? ""}`)}>Chamada</button>}
                   <button className="link" onClick={() => excluir(a)}>Excluir</button>
                 </span>
                 {avisando === a.id && a.status === "cancelada" && <AvisoAula aulaId={a.id} onFechar={() => setAvisando(null)} />}

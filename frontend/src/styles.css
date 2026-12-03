@@ -119,3 +119,16 @@ body.com-logo .cartao { background: color-mix(in srgb, var(--card) 90%, transpar
 .paleta.ativa { outline: 2px solid var(--cor); outline-offset: 1px; }
 .dois-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
 @media (max-width: 760px) { .pg-valor { order: -1; } .acad-dados { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Chamada simples: botões grandes para o toque e barra de salvar sempre visível ---- */
+.chamada-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--borda); }
+.chamada-linha:last-child { border-bottom: 0; }
+.chamada-btns { display: grid; grid-template-columns: repeat(3, minmax(88px, 1fr)); gap: .4rem; }
+.chamada-btns button { min-height: 44px; font-weight: 600; }
+.chamada-btns button.ativo.presente { background: var(--ok); border-color: var(--ok); color: #fff; }
+.chamada-btns button.ativo.falta { background: var(--falta); border-color: var(--falta); color: #fff; }
+.chamada-btns button.ativo.justificada { background: #d4a017; border-color: #d4a017; color: #1b1f27; }
+.barra-fixa { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: .75rem 1rem; margin: 1rem 0; background: var(--card); border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 -4px 14px rgba(0, 0, 0, .2); }
+@media (max-width: 760px) { .chamada-linha { grid-template-columns: 1fr; } .chamada-btns { grid-template-columns: repeat(3, 1fr); } }
+.contadores { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem; } .contadores .selo { font-size: .9rem; padding: .3rem .75rem; }
