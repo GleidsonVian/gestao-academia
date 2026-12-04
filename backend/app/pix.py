@@ -34,8 +34,37 @@ def txid_valido(texto: str) -> str:
     return s or "***"
 
 
+def _cpf_ok(d: str) -> bool:
+    if len(d) != 11 or len(set(d)) == 1:
+        return False
+    n = [int(x) for x in d]
+    s1 = sum(n[i] * (10 - i) for i in range(9)) * 10 % 11 % 10
+    s2 = sum(n[i] * (11 - i) for i in range(10)) * 10 % 11 % 10
+    return s1 == n[9] and s2 == n[10]
+
+
+def normalizar_chave(chave: str) -> str:
+    """Arruma a chave como o banco espera. Telefone digitado só com DDD (ex.: 27997373388) vira +5527997373388;
+    sem isso o banco lê 11 dígitos como CPF e recusa o pagamento."""
+    c = (chave or "").strip()
+    if "@" in c:
+        return c.lower()
+    if re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", c):
+        return c.lower()
+    if c.startswith("+"):
+        return "+" + re.sub(r"\D", "", c)
+    d = re.sub(r"\D", "", c)
+    if len(d) == 14 or _cpf_ok(d):
+        return d  # CNPJ ou CPF válido
+    if len(d) in (12, 13) and d.startswith("55"):
+        return "+" + d
+    if len(d) in (10, 11) and 11 <= int(d[:2]) <= 99 and (len(d) == 10 or d[2] == "9"):
+        return "+55" + d
+    return c
+
+
 def brcode(chave: str, nome: str, cidade: str, valor_centavos: int | None = None, txid: str = "***", mensagem: str | None = None) -> str:
-    chave = chave.strip()
+    chave = normalizar_chave(chave)
     if not chave or len(chave) > 77:
         raise ValueError("Chave Pix inválida")
     conta = _tlv("00", "br.gov.bcb.pix") + _tlv("01", chave)
