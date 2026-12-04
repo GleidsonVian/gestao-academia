@@ -13,12 +13,19 @@ from ..db import get_db
 from ..models import Aluno, Aula, Avaliacao, Inscricao, Turma, Usuario
 from ..schemas import AcademiaIn, TurmaIn
 from ..assinatura import situacao
+from ..cobranca import montar_renovacao
 from ..security import usuario_atual, usuario_logado
 from ..servicos import LOGO_MAX_BYTES, aparencia, contagens_por_aluno, percentual, tipo_de_imagem
 
 router = APIRouter(prefix="/api", tags=["gestão"], dependencies=[Depends(usuario_atual)])
 # rotas que precisam responder mesmo com a assinatura vencida (o site usa para mostrar o aviso/bloqueio)
 livre = APIRouter(prefix="/api", tags=["gestão"], dependencies=[Depends(usuario_logado)])
+
+
+@livre.get("/renovar")
+def renovar(u: Usuario = Depends(usuario_logado), db: Session = Depends(get_db)):
+    """Como renovar: WhatsApp do dono e Pix pronto (com o valor da mensalidade). Funciona mesmo com o acesso vencido."""
+    return montar_renovacao(db, u)
 
 
 @livre.get("/me")

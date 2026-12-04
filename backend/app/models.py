@@ -280,3 +280,12 @@ class Pedido(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     aluno: Mapped["Aluno"] = relationship()
+
+
+class Configuracao(Base):
+    """Configurações do SISTEMA (não de uma academia), editadas pelo superadmin: contato e Pix de cobrança."""
+
+    __tablename__ = "configuracoes"
+
+    chave: Mapped[str] = mapped_column(String(60), primary_key=True)
+    valor: Mapped[str | None] = mapped_column(Text)

@@ -18,6 +18,7 @@ import Inscricoes from "./pages/Inscricoes";
 import Privacidade from "./pages/Privacidade";
 import Admin from "./pages/Admin";
 import Uniformes from "./pages/Uniformes";
+import Renovar from "./pages/Renovar";
 import "./styles.css";
 
 function Protegido() {
@@ -44,6 +45,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="chamada" element={<Chamada />} />
             <Route path="relatorios" element={<Relatorios />} />
             <Route path="uniformes" element={<Uniformes />} />
+            <Route path="renovar" element={<Renovar />} />
             <Route path="turmas" element={<Turmas />} />
             <Route path="configuracoes" element={<Configuracoes />} />
             <Route path="admin" element={<Admin />} />

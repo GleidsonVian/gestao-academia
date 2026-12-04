@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { baixarArquivo } from "../api";
 import { useAuth } from "../auth";
+import RenovarAssinatura from "../components/RenovarAssinatura";
 
 const TITULO = { vencida: "Sua assinatura venceu", suspensa: "Acesso suspenso", cancelada: "Assinatura cancelada" } as const;
 
@@ -29,9 +30,9 @@ export default function Bloqueado() {
         {a.estado !== "vencida" && " Fale com o responsável pelo sistema para reativar."}
       </p>
       <p className="mudo">Seus dados continuam guardados. Os links de inscrição e de acompanhamento dos pais ficam indisponíveis até a regularização.</p>
-      {a.contato && <p><b>Contato:</b> {a.contato}</p>}
+      <RenovarAssinatura />
       <div className="acoes">
-        <button className="primario" onClick={recarregar}>Já paguei, verificar de novo</button>
+        <button onClick={recarregar}>Já fui liberado, verificar de novo</button>
         <button onClick={exportar}>Baixar todos os meus dados (JSON)</button>
       </div>
       {msg && <p className="erro">{msg}</p>}

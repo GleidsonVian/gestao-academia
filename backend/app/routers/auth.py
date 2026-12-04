@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..cobranca import contato_publico
 from ..db import get_db
 from ..models import Academia, Usuario
 from datetime import date, timedelta
@@ -67,3 +68,9 @@ def token_automacao(usuario: Usuario = Depends(usuario_atual)):
     if usuario.is_superadmin:  # um token de 1 ano da conta do dono controlaria todas as academias
         raise HTTPException(403, "A conta de superadmin não gera token de automação")
     return TokenOut(access_token=criar_token(usuario, horas=24 * 365))
+
+
+@router.get("/suporte")
+def suporte(db: Session = Depends(get_db)):
+    """Contato de suporte (WhatsApp) para quem não consegue entrar ou está com o acesso vencido. Público de propósito."""
+    return contato_publico(db)

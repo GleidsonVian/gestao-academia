@@ -13,6 +13,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..assinatura import situacao
+from ..cobranca import CHAVES, formatar_whatsapp, normalizar_whatsapp, obter_config, salvar_config
+from ..pix import brcode
 from ..db import get_db
 from ..models import Academia, Aluno, AuditoriaAdmin, Pagamento, Usuario
 from ..security import exigir_superadmin
@@ -259,3 +261,37 @@ def definir(academia_id: int, body: AssinaturaIn, u: Usuario = Depends(exigir_su
     _log(db, u, a.id, "definir", f"{antes} -> {a.status_assinatura}/{a.acesso_ate}/{a.valor_mensal_centavos}")
     db.commit()
     return {"status": a.status_assinatura, "acesso_ate": a.acesso_ate, "valor_mensal_centavos": a.valor_mensal_centavos}
+
+
+# ---------------------------------------------------------------- dados de cobrança (WhatsApp e Pix do dono)
+class CobrancaIn(BaseModel):
+    whatsapp: str | None = Field(default=None, max_length=30)
+    pix_chave: str | None = Field(default=None, max_length=77)
+    pix_nome: str | None = Field(default=None, max_length=25)
+    pix_cidade: str | None = Field(default=None, max_length=15)
+
+
+@router.get("/cobranca")
+def ver_cobranca(db: Session = Depends(get_db)):
+    cfg = obter_config(db)
+    whats = normalizar_whatsapp(cfg.get("whatsapp"))
+    return {**{k: cfg.get(k, "") for k in CHAVES}, "whatsapp": whats or "", "whatsapp_formatado": formatar_whatsapp(whats)}
+
+
+@router.put("/cobranca")
+def salvar_cobranca(body: CobrancaIn, u: Usuario = Depends(exigir_superadmin), db: Session = Depends(get_db)):
+    whats = normalizar_whatsapp(body.whatsapp)
+    if body.whatsapp and body.whatsapp.strip() and (not whats or not 10 <= len(whats) <= 15):
+        raise HTTPException(422, "WhatsApp inválido. Use DDD e número, por exemplo 5527999999999")
+    chave, nome, cidade = (body.pix_chave or "").strip(), (body.pix_nome or "").strip(), (body.pix_cidade or "").strip()
+    if chave or nome or cidade:
+        if not (chave and nome and cidade):
+            raise HTTPException(422, "Para usar o Pix, informe a chave, o nome do recebedor e a cidade")
+        try:
+            brcode(chave, nome, cidade, 100, "TESTE")  # confere se o código sai válido
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+    salvar_config(db, {"whatsapp": whats, "pix_chave": chave, "pix_nome": nome, "pix_cidade": cidade})
+    _log(db, u, u.academia_id, "cobranca", "contato e Pix de cobrança atualizados")  # o valor da chave não vai para o log
+    db.commit()
+    return ver_cobranca(db)

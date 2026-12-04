@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { linkWhats } from "../contato";
 import { preferenciaLogin } from "../sessao";
 
 export default function Login() {
@@ -11,6 +12,10 @@ export default function Login() {
   const [f, setF] = useState({ academia: "", modalidade: "", nome: "", email: preferenciaLogin.email(), senha: "" });
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [suporte, setSuporte] = useState<{ whatsapp: string | null; whatsapp_formatado: string | null } | null>(null);
+
+  // contato de suporte (WhatsApp do responsável pelo sistema), definido no Admin; some sozinho se não estiver configurado
+  useEffect(() => { api.publico<{ whatsapp: string | null; whatsapp_formatado: string | null }>("/auth/suporte").then(setSuporte).catch(() => setSuporte(null)); }, []);
 
   if (me) return <Navigate to="/" replace />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
@@ -68,6 +73,14 @@ export default function Login() {
         <button type="button" className="link" onClick={() => { setModo(modo === "login" ? "registro" : "login"); setErro(""); }}>
           {modo === "login" ? "Ainda não tenho conta" : "Já tenho conta"}
         </button>
+        {suporte?.whatsapp && (
+          <p className="mudo" style={{ textAlign: "center", margin: ".75rem 0 0", fontSize: ".85rem" }}>
+            Problema para entrar ou acesso vencido? Fale com o suporte:{" "}
+            <a href={linkWhats(suporte.whatsapp, "Olá! Preciso de ajuda com o acesso ao sistema de gestão de academias.")!} target="_blank" rel="noreferrer">
+              {suporte.whatsapp_formatado}
+            </a>
+          </p>
+        )}
       </form>
     </div>
   );

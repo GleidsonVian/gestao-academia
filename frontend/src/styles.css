@@ -132,3 +132,4 @@ body.com-logo .cartao { background: color-mix(in srgb, var(--card) 90%, transpar
   padding: .75rem 1rem; margin: 1rem 0; background: var(--card); border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 -4px 14px rgba(0, 0, 0, .2); }
 @media (max-width: 760px) { .chamada-linha { grid-template-columns: 1fr; } .chamada-btns { grid-template-columns: repeat(3, 1fr); } }
 .contadores { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem; } .contadores .selo { font-size: .9rem; padding: .3rem .75rem; }
+a.botao.primario { background: var(--cor); border-color: var(--cor); color: var(--cor-texto, #fff); } a.botao.primario:hover { background: var(--cor-esc); text-decoration: none; }

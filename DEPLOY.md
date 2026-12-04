@@ -67,6 +67,10 @@ Use uma senha forte e única na conta de superadmin: ela controla todas as acade
 
 No **Admin**, o botão **Registrar pagamento** grava valor, forma (Pix, boleto, cartão...), data, dias concedidos e observação, e pode anexar o **comprovante** (PDF, JPG ou PNG de até 5 MB, guardado no banco). Ele estende o acesso a partir do vencimento atual; desmarque *Estender o acesso* para só registrar um pagamento antigo. A aba **Pagamentos** lista o histórico (filtro por academia e mês, exportar CSV, estornar, trocar comprovante). Defina a **mensalidade** de cada academia em *Editar* para a receita prevista (MRR) ficar correta. Os registros ficam na tabela `pagamentos` do Neon.
 
+### Dados de cobrança (WhatsApp e Pix)
+
+Em **Admin → Dados de cobrança**, digite seu WhatsApp (com DDD), a chave Pix e o nome e a cidade do recebedor. Esses dados ficam no **banco** (tabela `configuracoes`), não no código nem no GitHub. Quem está com o acesso vencido (ou em tolerância) vê, na tela de bloqueio e em `/renovar`, o botão do WhatsApp com mensagem pronta e o **Pix copia e cola + QR code** com o valor da mensalidade da academia e o identificador `GA` + número da academia (aparece só em alguns bancos). O rodapé do login mostra o WhatsApp (rota pública `/auth/suporte`, nunca expõe a chave Pix). Defina a **mensalidade** de cada academia em *Editar*, senão o Pix sai sem valor. Confira o Pix no app do seu banco (sem pagar) antes de divulgar.
+
 ### Aparência (cada academia)
 
 Em **Configurações → Aparência**, a academia escolhe a cor do app e envia o logo (PNG, JPG ou WEBP de até 1 MB; imagens maiores são reduzidas no navegador). O logo aparece de fundo no painel, na página dos pais e na ficha de inscrição. SVG não é aceito, por segurança.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { api, brl, enviarArquivo, fmtData, type AcademiaAdmin, type Assinatura, type Receita } from "../api";
 import { useAuth } from "../auth";
+import CobrancaAdmin from "../components/CobrancaAdmin";
 import AdminPagamentos from "./AdminPagamentos";
 
 const ROTULO: Record<Assinatura["estado"], string> = {
@@ -101,6 +102,8 @@ export default function Admin() {
       <p className="mudo">Você vê só dados das academias (situação, vencimento, valores). Nada de dados de alunos.</p>
       {erro && <p className="erro">{erro}</p>}
       {msg && <p className="ok-texto">{msg}</p>}
+
+      <CobrancaAdmin />
 
       {rec && (
         <>
