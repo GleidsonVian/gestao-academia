@@ -121,7 +121,7 @@ export default function Documentos() {
         <button className={aba === "folha" ? "primario" : ""} onClick={() => setAba("folha")}>Folha do mês (para imprimir)</button>
         <button className={aba === "graduacoes" ? "primario" : ""} onClick={() => setAba("graduacoes")}>Alunos e graduações</button>
         <label className="check" style={{ margin: 0, display: "flex", alignItems: "center", gap: ".5rem", width: "auto", flex: "1 1 280px" }}>
-          <input type="checkbox" checked={iniciais} onChange={(e) => setIniciais(e.target.checked)} />
+          <input type="checkbox" style={{ width: "auto", flex: "none" }} checked={iniciais} onChange={(e) => setIniciais(e.target.checked)} />
           Mostrar só o 1º nome e a inicial do sobrenome (proteção de dados)
         </label>
       </div>
@@ -195,7 +195,7 @@ export default function Documentos() {
       {aba === "folha" && (
         <>
           <div className="cartao">
-            <p className="mudo" style={{ marginTop: 0 }}>Folha em branco com os dias de aula do mês, para marcar à mão. Escolha o mês, os dias da semana em que tem aula, a turma, e imprima.</p>
+            <p className="mudo" style={{ marginTop: 0 }}>Folha em branco com os dias de aula do mês, para marcar à mão. Escolha o mês e os dias da semana em que você dá aula (ex.: segunda e quarta). Só esses dias viram colunas; assim a folha cabe numa página.</p>
             <div className="duas">
               <label>Mês<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
               <label>Turma
@@ -213,11 +213,11 @@ export default function Documentos() {
                 </label>
               )}
             </div>
-            <p style={{ margin: ".5rem 0 .25rem" }}>Dias da semana com aula:</p>
+            <p style={{ margin: ".5rem 0 .25rem" }}>Toque nos dias da semana em que você dá aula (o que tem ✓ vai para a folha):</p>
             <div className="filtros" style={{ marginBottom: 0 }}>
               {NOMES_DIA.map((n, i) => (
                 <button key={n} type="button" className={dias.includes(i) ? "primario" : ""}
-                  onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>{n}</button>
+                  onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>{dias.includes(i) ? "✓ " : ""}{n}</button>
               ))}
             </div>
             <div className="acoes">
@@ -231,18 +231,18 @@ export default function Documentos() {
               {cabecalho("Folha de chamada", `${nomeMes}${turmaId ? " · " + turmas.find((t) => String(t.id) === turmaId)?.nome : ""}${cat ? " · " + cat : ""}`)}
               {folha.length === 0 ? <p className="mudo">Nenhum aluno ativo com esses filtros.</p> : (
                 <div className="doc-rolagem">
-                  <table>
+                  <table className="folha-mes">
                     <thead>
                       <tr>
                         <th>Nº</th><th>Aluno</th>
-                        {datasMes.map((d) => <th key={d.getDate()} className="c">{p2(d.getDate())}<br /><small>{NOMES_DIA[d.getDay()]}</small></th>)}
+                        {datasMes.map((d) => <th key={d.getDate()} className="c d">{p2(d.getDate())}<br /><small>{NOMES_DIA[d.getDay()]}</small></th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {folha.map((l, i) => (
                         <tr key={l.id} style={{ height: "1.9rem" }}>
-                          <td>{i + 1}</td><td>{nomeDoc(l.nome)}</td>
-                          {datasMes.map((d) => <td key={d.getDate()} className="c" />)}
+                          <td>{i + 1}</td><td className="nome">{nomeDoc(l.nome)}</td>
+                          {datasMes.map((d) => <td key={d.getDate()} className="c d" />)}
                         </tr>
                       ))}
                     </tbody>
