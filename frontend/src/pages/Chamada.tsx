@@ -223,12 +223,12 @@ export default function Chamada() {
                     <td>{i + 1}</td>
                     <td>{l.nome}{l.apelido && ` (${l.apelido})`}</td>
                     <td>{l.graduacao ?? ""}</td>
-                    <td className="c"><span className="caixa" /></td><td className="c"><span className="caixa" /></td><td className="c"><span className="caixa" /></td>
+                    {OPCOES.map((o) => <td className="c" key={o.valor}><span className="caixa">{l.status === o.valor ? "X" : ""}</span></td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="rodape-folha">Marque com X. Depois lance no sistema em Chamada.</p>
+            <p className="rodape-folha">{marcados ? "Os X já vêm das marcações feitas na tela. " : ""}Marque com X o que faltar.</p>
           </section>
         </>
       )}

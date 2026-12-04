@@ -19,7 +19,11 @@ export default function Documentos() {
   const { me } = useAuth();
   const a = me!.academia;
   const hoje = new Date();
-  const [aba, setAba] = useState<"presenca" | "graduacoes">("presenca");
+  const [aba, setAba] = useState<"presenca" | "graduacoes" | "folha">("presenca");
+  // folha em branco do mês (para marcar à mão): mês, dias da semana com aula, turma e categoria
+  const [mes, setMes] = useState(iso(hoje).slice(0, 7));
+  const [dias, setDias] = useState<number[]>([1, 3]); // 0 = domingo ... 6 = sábado
+  const [folha, setFolha] = useState<Aluno[] | null>(null);
   const [de, setDe] = useState(iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)));
   const [ate, setAte] = useState(iso(hoje));
   const [turmas, setTurmas] = useState<Turma[]>([]);
@@ -33,6 +37,21 @@ export default function Documentos() {
 
   useEffect(() => { api.get<Turma[]>("/api/turmas").then(setTurmas).catch(() => setTurmas([])); }, []);
   useEffect(() => { if (aba === "graduacoes") api.get<Aluno[]>("/api/alunos?status=ativo").then(setAlunos).catch((e: Error) => setErro(e.message)); }, [aba]);
+
+  async function gerarFolha() {
+    setErro(""); setFolha(null);
+    const qs = new URLSearchParams({ status: "ativo" });
+    if (turmaId) qs.set("turma_id", turmaId);
+    if (cat) qs.set("categoria", cat);
+    try { setFolha(await api.get<Aluno[]>(`/api/alunos?${qs}`)); } catch (e) { setErro((e as Error).message); }
+  }
+  const datasMes = useMemo(() => {
+    const [ano, m] = mes.split("-").map(Number);
+    const total = new Date(ano, m, 0).getDate();
+    return Array.from({ length: total }, (_, i) => new Date(ano, m - 1, i + 1)).filter((d) => dias.includes(d.getDay()));
+  }, [mes, dias]);
+  const NOMES_DIA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const nomeMes = (() => { const [ano, m] = mes.split("-").map(Number); return new Date(ano, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); })();
 
   // com "só iniciais", o sobrenome some do documento (útil ao enviar para fora: LGPD)
   const nomeDoc = (n: string) => {
@@ -99,6 +118,7 @@ export default function Documentos() {
 
       <div className="filtros">
         <button className={aba === "presenca" ? "primario" : ""} onClick={() => setAba("presenca")}>Lista de presença</button>
+        <button className={aba === "folha" ? "primario" : ""} onClick={() => setAba("folha")}>Folha do mês (para imprimir)</button>
         <button className={aba === "graduacoes" ? "primario" : ""} onClick={() => setAba("graduacoes")}>Alunos e graduações</button>
         <label className="check" style={{ margin: 0, display: "flex", alignItems: "center", gap: ".5rem", width: "auto", flex: "1 1 280px" }}>
           <input type="checkbox" checked={iniciais} onChange={(e) => setIniciais(e.target.checked)} />
@@ -167,6 +187,69 @@ export default function Documentos() {
                   <p className="rodape-folha">Frequência = presenças ÷ (presenças + faltas); faltas justificadas não entram no cálculo. “·” = sem registro naquela aula.</p>
                 </>
               )}
+            </section>
+          )}
+        </>
+      )}
+
+      {aba === "folha" && (
+        <>
+          <div className="cartao">
+            <p className="mudo" style={{ marginTop: 0 }}>Folha em branco com os dias de aula do mês, para marcar à mão. Escolha o mês, os dias da semana em que tem aula, a turma, e imprima.</p>
+            <div className="duas">
+              <label>Mês<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
+              <label>Turma
+                <select value={turmaId} onChange={(e) => setTurmaId(e.target.value)}>
+                  <option value="">Todas as turmas</option>
+                  {turmas.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                </select>
+              </label>
+              {a.grupos.length > 0 && (
+                <label>Categoria
+                  <select value={cat} onChange={(e) => setCat(e.target.value)}>
+                    <option value="">Todas</option>
+                    {a.grupos.map((g) => <option key={g.nome}>{g.nome}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <p style={{ margin: ".5rem 0 .25rem" }}>Dias da semana com aula:</p>
+            <div className="filtros" style={{ marginBottom: 0 }}>
+              {NOMES_DIA.map((n, i) => (
+                <button key={n} type="button" className={dias.includes(i) ? "primario" : ""}
+                  onClick={() => setDias(dias.includes(i) ? dias.filter((x) => x !== i) : [...dias, i])}>{n}</button>
+              ))}
+            </div>
+            <div className="acoes">
+              <button className="primario" onClick={gerarFolha} disabled={!dias.length}>Gerar folha do mês</button>
+              {folha && <button onClick={() => window.print()}>🖨 Imprimir / salvar PDF</button>}
+            </div>
+            <p className="mudo" style={{ margin: 0 }}>Dica: o dia sem aula (feriado) é só deixar em branco. Para a lista já preenchida do mês, use <b>Lista de presença</b>.</p>
+          </div>
+          {folha && (
+            <section className="documento paisagem">
+              {cabecalho("Folha de chamada", `${nomeMes}${turmaId ? " · " + turmas.find((t) => String(t.id) === turmaId)?.nome : ""}${cat ? " · " + cat : ""}`)}
+              {folha.length === 0 ? <p className="mudo">Nenhum aluno ativo com esses filtros.</p> : (
+                <div className="doc-rolagem">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Nº</th><th>Aluno</th>
+                        {datasMes.map((d) => <th key={d.getDate()} className="c">{p2(d.getDate())}<br /><small>{NOMES_DIA[d.getDay()]}</small></th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {folha.map((l, i) => (
+                        <tr key={l.id} style={{ height: "1.9rem" }}>
+                          <td>{i + 1}</td><td>{nomeDoc(l.nome)}</td>
+                          {datasMes.map((d) => <td key={d.getDate()} className="c" />)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="rodape-folha">Marque P (presente), F (falta) ou J (justificada). Depois lance no sistema em Chamada.</p>
             </section>
           )}
         </>
