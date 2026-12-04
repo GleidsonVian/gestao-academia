@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { api, brl, enviarArquivo, fmtData, type AcademiaAdmin, type Assinatura, type Receita } from "../api";
 import { useAuth } from "../auth";
 import CobrancaAdmin from "../components/CobrancaAdmin";
+import ExemploAdmin from "../components/ExemploAdmin";
 import AdminPagamentos from "./AdminPagamentos";
 
 const ROTULO: Record<Assinatura["estado"], string> = {
@@ -104,6 +105,7 @@ export default function Admin() {
       {msg && <p className="ok-texto">{msg}</p>}
 
       <CobrancaAdmin />
+      <ExemploAdmin />
 
       {rec && (
         <>

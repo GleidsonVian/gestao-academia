@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..assinatura import situacao
+from .. import exemplo
 from ..cobranca import CHAVES, formatar_whatsapp, normalizar_whatsapp, obter_config, salvar_config
 from ..pix import brcode
 from ..db import get_db
@@ -295,3 +296,30 @@ def salvar_cobranca(body: CobrancaIn, u: Usuario = Depends(exigir_superadmin), d
     _log(db, u, u.academia_id, "cobranca", "contato e Pix de cobrança atualizados")  # o valor da chave não vai para o log
     db.commit()
     return ver_cobranca(db)
+
+
+# ---------------------------------------------------------------- dados de exemplo (para testar a própria conta)
+@router.get("/exemplo")
+def exemplo_situacao(u: Usuario = Depends(exigir_superadmin), db: Session = Depends(get_db)):
+    return exemplo.situacao(db, u.academia_id)
+
+
+@router.post("/exemplo", status_code=201)
+def exemplo_carregar(u: Usuario = Depends(exigir_superadmin), db: Session = Depends(get_db)):
+    """Cria alunos, turmas, chamadas e avaliações inventados na academia de quem chamou (marcados para remoção)."""
+    try:
+        r = exemplo.carregar(db, u.academia)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    _log(db, u, u.academia_id, "exemplo_carregar", "dados de exemplo carregados")
+    db.commit()
+    return r
+
+
+@router.delete("/exemplo")
+def exemplo_remover(u: Usuario = Depends(exigir_superadmin), db: Session = Depends(get_db)):
+    """Remove só o que o botão de exemplo criou (alunos [EXEMPLO], turmas e aulas '(exemplo)')."""
+    r = exemplo.remover(db, u.academia, u.id)
+    _log(db, u, u.academia_id, "exemplo_remover", "dados de exemplo removidos")
+    db.commit()
+    return r
