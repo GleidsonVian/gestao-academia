@@ -24,10 +24,16 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class GrupoGraduacaoIn(BaseModel):
+    nome: str = Field(min_length=1, max_length=40)
+    graduacoes: list[str] = Field(min_length=1)
+
+
 class AcademiaIn(BaseModel):
     nome: str = Field(min_length=2, max_length=120)
     modalidade: str = Field(min_length=2, max_length=80)
     graduacoes: list[str] = Field(min_length=1)
+    grupos: list[GrupoGraduacaoIn] | None = Field(default=None, max_length=6)  # categorias (Infantil, Adulto...)
     criterios: list[str] = Field(min_length=1)
     contato_privacidade: str | None = Field(default=None, max_length=200)
 
@@ -53,6 +59,7 @@ class AlunoIn(BaseModel):
     responsavel_telefone: str | None = None
     email: str | None = None
     graduacao: str | None = None
+    categoria: str | None = Field(default=None, max_length=40)
     observacoes: str | None = None
     responsaveis: list[ResponsavelIn] | None = Field(default=None, max_length=8)  # None = não mexe; lista = substitui
     status: Literal["ativo", "afastado", "inativo"] = "ativo"

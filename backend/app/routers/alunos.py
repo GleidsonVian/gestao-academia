@@ -15,7 +15,7 @@ from ..models import (Aluno, AuditoriaLGPD, Aula, Avaliacao, ConsentimentoImagem
 from ..schemas import AlunoIn, AvaliacaoIn, ImagemIn
 from ..security import usuario_atual, usuario_logado
 from ..servicos import (aluno_dict, apagar_aluno, avaliacoes_do_aluno, consentimentos_imagem, frequencia,
-                        historico_graduacao, media_por_criterio, registrar_graduacao, ultimas_presencas)
+                        grupos_da_academia, historico_graduacao, media_por_criterio, registrar_graduacao, ultimas_presencas)
 
 router = APIRouter(prefix="/api", tags=["alunos"], dependencies=[Depends(usuario_atual)])
 # LGPD: o titular pode pedir cópia/eliminação dos dados MESMO com a assinatura vencida
@@ -34,6 +34,15 @@ def _valida_turma(db: Session, u: Usuario, turma_id: int | None):
         t = db.get(Turma, turma_id)
         if not t or t.academia_id != u.academia_id:
             raise HTTPException(400, "Turma inválida")
+
+
+def _valida_categoria(u: Usuario, body: AlunoIn):
+    """Categoria só vale se a academia usa categorias; senão fica vazia."""
+    nomes = {g["nome"] for g in grupos_da_academia(u.academia)}
+    cat = (body.categoria or "").strip() or None
+    if cat and nomes and cat not in nomes:
+        raise HTTPException(400, "Categoria inválida")
+    body.categoria = cat if nomes else None
 
 
 def _preenche(a: Aluno, body: AlunoIn):
@@ -57,10 +66,19 @@ def _preenche(a: Aluno, body: AlunoIn):
 def listar(
     q: str = "",
     status: str = Query("ativo", pattern="^(ativo|afastado|inativo)$"),
+    categoria: str | None = Query(None, max_length=40),
+    graduacao: str | None = Query(None, max_length=80),
+    turma_id: int | None = None,
     u: Usuario = Depends(usuario_atual),
     db: Session = Depends(get_db),
 ):
     stmt = select(Aluno).where(Aluno.academia_id == u.academia_id, Aluno.status == status)
+    if categoria:
+        stmt = stmt.where(Aluno.categoria == categoria)
+    if graduacao:
+        stmt = stmt.where(Aluno.graduacao == graduacao)
+    if turma_id:
+        stmt = stmt.where(Aluno.turma_id == turma_id)
     if q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(Aluno.nome.ilike(like) | Aluno.apelido.ilike(like))
@@ -70,6 +88,7 @@ def listar(
 @router.post("/alunos", status_code=201)
 def criar(body: AlunoIn, u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
     _valida_turma(db, u, body.turma_id)
+    _valida_categoria(u, body)
     a = Aluno(academia_id=u.academia_id)
     _preenche(a, body)
     db.add(a)
@@ -99,7 +118,8 @@ def detalhe(aluno_id: int, u: Usuario = Depends(usuario_atual), db: Session = De
 def editar(aluno_id: int, body: AlunoIn, u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
     a = _aluno(db, u, aluno_id)
     _valida_turma(db, u, body.turma_id)
-    nova = (body.graduacao or "").strip() or None
+    _valida_categoria(u, body)
+    nova =(body.graduacao or "").strip() or None
     registrar_graduacao(db, a, nova)
     _preenche(a, body)
     db.commit()

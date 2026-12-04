@@ -17,6 +17,7 @@ export default function AlunoForm({ aluno, onSalvo, onCancelar }: Props) {
     nascimento: aluno?.nascimento ?? "",
     turma_id: aluno?.turma_id ? String(aluno.turma_id) : "",
     graduacao: aluno?.graduacao ?? "",
+    categoria: aluno?.categoria ?? "",
     email: aluno?.email ?? "",
     observacoes: aluno?.observacoes ?? "",
     status: aluno?.status ?? "ativo",
@@ -24,6 +25,11 @@ export default function AlunoForm({ aluno, onSalvo, onCancelar }: Props) {
   const [resp, setResp] = useState<Responsavel[]>(
     aluno?.responsaveis?.length ? aluno.responsaveis.map((r) => ({ ...r, parentesco: r.parentesco ?? "", telefone: r.telefone ?? "", email: r.email ?? "" })) : [vazio()],
   );
+
+  const grupos = me!.academia.grupos;
+  // com categorias, só aparecem as graduações da categoria escolhida; a atual do aluno nunca some da lista
+  const base = grupos.length ? (grupos.find((g) => g.nome === f.categoria)?.graduacoes ?? []) : me!.academia.graduacoes;
+  const opcoesGrad = f.graduacao && !base.includes(f.graduacao) ? [f.graduacao, ...base] : base;
 
   useEffect(() => { api.get<Turma[]>("/api/turmas").then(setTurmas); }, []);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<any>) => setF({ ...f, [k]: e.target.value });
@@ -65,11 +71,24 @@ export default function AlunoForm({ aluno, onSalvo, onCancelar }: Props) {
             {turmas.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
           </select>
         </label>
+        {grupos.length > 0 && (
+          <label>
+            Categoria
+            <select required value={f.categoria} onChange={(e) => {
+              const cat = e.target.value;
+              const lista = grupos.find((g) => g.nome === cat)?.graduacoes ?? [];
+              setF({ ...f, categoria: cat, graduacao: lista.includes(f.graduacao) ? f.graduacao : "" });
+            }}>
+              <option value="">Escolha…</option>
+              {grupos.map((g) => <option key={g.nome}>{g.nome}</option>)}
+            </select>
+          </label>
+        )}
         <label>
           Graduação
           <select value={f.graduacao} onChange={set("graduacao")}>
             <option value="">—</option>
-            {me!.academia.graduacoes.map((g) => <option key={g}>{g}</option>)}
+            {opcoesGrad.map((g) => <option key={g}>{g}</option>)}
           </select>
         </label>
         <label>E-mail do aluno (opcional)<input value={f.email} onChange={set("email")} /></label>

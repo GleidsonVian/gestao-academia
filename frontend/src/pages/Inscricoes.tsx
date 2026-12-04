@@ -12,7 +12,7 @@ export default function Inscricoes() {
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [tk, setTk] = useState<string | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
-  const [escolhas, setEscolhas] = useState<Record<number, { turma: string; grad: string }>>({});
+  const [escolhas, setEscolhas] = useState<Record<number, { turma: string; grad: string; cat: string }>>({});
 
   const carregar = useCallback(() => { api.get<Inscricao[]>(`/api/inscricoes?status=${status}`).then(setLista); }, [status]);
   useEffect(carregar, [carregar]);
@@ -35,12 +35,15 @@ export default function Inscricoes() {
     await api.del("/api/inscricao-link");
     setTk(null);
   }
-  const esc = (id: number) => escolhas[id] ?? { turma: "", grad: "" };
-  const setEsc = (id: number, v: Partial<{ turma: string; grad: string }>) => setEscolhas({ ...escolhas, [id]: { ...esc(id), ...v } });
+  const grupos = me!.academia.grupos;
+  const esc = (id: number) => escolhas[id] ?? { turma: "", grad: "", cat: "" };
+  const setEsc = (id: number, v: Partial<{ turma: string; grad: string; cat: string }>) => setEscolhas({ ...escolhas, [id]: { ...esc(id), ...v } });
+  const gradsDe = (cat: string) => (grupos.length ? (grupos.find((g) => g.nome === cat)?.graduacoes ?? []) : me!.academia.graduacoes);
 
   async function aprovar(i: Inscricao) {
     const e = esc(i.id);
-    await api.post(`/api/inscricoes/${i.id}/aprovar`, { turma_id: e.turma ? Number(e.turma) : null, graduacao: e.grad || null });
+    if (grupos.length && !e.cat) return alert("Escolha a categoria (ex.: Infantil ou Adulto) antes de aprovar.");
+    await api.post(`/api/inscricoes/${i.id}/aprovar`, { turma_id: e.turma ? Number(e.turma) : null, graduacao: e.grad || null, categoria: e.cat || null });
     carregar();
   }
   async function recusar(i: Inscricao) {
@@ -109,9 +112,15 @@ export default function Inscricoes() {
                 <option value="">Turma (definir depois)</option>
                 {turmas.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
+              {grupos.length > 0 && (
+                <select value={esc(i.id).cat} onChange={(e) => setEsc(i.id, { cat: e.target.value, grad: "" })}>
+                  <option value="">Categoria…</option>
+                  {grupos.map((g) => <option key={g.nome}>{g.nome}</option>)}
+                </select>
+              )}
               <select value={esc(i.id).grad} onChange={(e) => setEsc(i.id, { grad: e.target.value })}>
                 <option value="">Graduação inicial</option>
-                {me!.academia.graduacoes.map((g) => <option key={g}>{g}</option>)}
+                {gradsDe(esc(i.id).cat).map((g) => <option key={g}>{g}</option>)}
               </select>
               <button className="primario" onClick={() => aprovar(i)}>Aprovar e matricular</button>
               <button className="perigo" onClick={() => recusar(i)}>Recusar</button>

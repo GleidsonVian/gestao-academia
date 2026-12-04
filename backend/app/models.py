@@ -14,6 +14,8 @@ class Academia(Base):
     modalidade: Mapped[str] = mapped_column(String(80))
     # listas configuráveis: funciona para qualquer modalidade
     graduacoes: Mapped[list] = mapped_column(JSON, default=list)  # faixas, cordas, níveis...
+    # categorias com graduações próprias (ex.: Infantil e Adulto): [{"nome": "...", "graduacoes": [...]}]. Vazio = lista única.
+    grupos_graduacao: Mapped[list | None] = mapped_column(JSON, default=list)
     criterios: Mapped[list] = mapped_column(JSON, default=list)  # critérios de avaliação
     status_assinatura: Mapped[str] = mapped_column(String(12), default="teste")  # teste | ativa | suspensa | cancelada
     acesso_ate: Mapped[date | None] = mapped_column(Date)  # último dia de acesso (inclusive)
@@ -69,6 +71,7 @@ class Aluno(Base):
     responsavel_telefone: Mapped[str | None] = mapped_column(String(40))
     email: Mapped[str | None] = mapped_column(String(200))
     graduacao: Mapped[str | None] = mapped_column(String(80))
+    categoria: Mapped[str | None] = mapped_column(String(40))  # grupo de graduação (ex.: Infantil, Adulto)
     observacoes: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(10), default="ativo")
     autoriza_imagem: Mapped[bool | None] = mapped_column(Boolean)  # opcional; matrícula não depende disso

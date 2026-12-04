@@ -15,7 +15,7 @@ from ..schemas import AcademiaIn, TurmaIn
 from ..assinatura import situacao
 from ..cobranca import montar_renovacao
 from ..security import usuario_atual, usuario_logado
-from ..servicos import LOGO_MAX_BYTES, aparencia, contagens_por_aluno, percentual, tipo_de_imagem
+from ..servicos import LOGO_MAX_BYTES, aparencia, contagens_por_aluno, grupos_da_academia, percentual, tipo_de_imagem
 
 router = APIRouter(prefix="/api", tags=["gestão"], dependencies=[Depends(usuario_atual)])
 # rotas que precisam responder mesmo com a assinatura vencida (o site usa para mostrar o aviso/bloqueio)
@@ -37,7 +37,7 @@ def me(u: Usuario = Depends(usuario_logado)):
         "aparencia": aparencia(a),
         "academia": {
             "id": a.id, "nome": a.nome, "modalidade": a.modalidade,
-            "graduacoes": a.graduacoes, "criterios": a.criterios, "contato_privacidade": a.contato_privacidade,
+            "graduacoes": a.graduacoes, "grupos": grupos_da_academia(a), "criterios": a.criterios, "contato_privacidade": a.contato_privacidade,
         },
     }
 
@@ -46,7 +46,27 @@ def me(u: Usuario = Depends(usuario_logado)):
 def atualizar_academia(body: AcademiaIn, u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
     a = u.academia
     a.nome, a.modalidade = body.nome.strip(), body.modalidade.strip()
-    a.graduacoes = [g.strip() for g in body.graduacoes if g.strip()]
+    grupos = []
+    for g in body.grupos or []:
+        nome, grads = g.nome.strip(), list(dict.fromkeys(x.strip() for x in g.graduacoes if x.strip()))
+        if not nome or not grads:
+            raise HTTPException(422, "Cada categoria precisa de nome e de pelo menos uma graduação")
+        if any(nome.lower() == x["nome"].lower() for x in grupos):
+            raise HTTPException(422, f"A categoria “{nome}” está repetida")
+        grupos.append({"nome": nome, "graduacoes": grads})
+    if len(grupos) == 1:
+        grupos = []  # uma categoria só é o mesmo que lista única
+    antigos = {x["nome"] for x in (a.grupos_graduacao or [])}
+    a.grupos_graduacao = grupos
+    if grupos:  # a lista geral é a junção das categorias (usada onde não há categoria)
+        a.graduacoes = list(dict.fromkeys(x for g in grupos for x in g["graduacoes"]))
+    else:
+        a.graduacoes = [g.strip() for g in body.graduacoes if g.strip()]
+    # categoria removida: os alunos ficam sem categoria (a graduação deles é mantida)
+    nomes = {g["nome"] for g in grupos}
+    for nome in antigos - nomes:
+        for al in db.scalars(select(Aluno).where(Aluno.academia_id == a.id, Aluno.categoria == nome)):
+            al.categoria = None
     a.criterios = [c.strip() for c in body.criterios if c.strip()]
     a.contato_privacidade = (body.contato_privacidade or "").strip() or None
     db.commit()

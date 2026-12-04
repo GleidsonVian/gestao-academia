@@ -108,7 +108,7 @@ export const api = {
 };
 
 // ---------- tipos ----------
-export type Academia = { id: number; nome: string; modalidade: string; graduacoes: string[]; criterios: string[]; contato_privacidade: string | null };
+export type Academia = { id: number; nome: string; modalidade: string; graduacoes: string[]; grupos: { nome: string; graduacoes: string[] }[]; criterios: string[]; contato_privacidade: string | null };
 export type ConsentimentoImagem = { autorizado: boolean; origem: "inscricao" | "painel"; observacao: string | null; termos_versao: string | null; em: string };
 export type Assinatura = {
   status: "teste" | "ativa" | "suspensa" | "cancelada"; estado: "teste" | "ativa" | "tolerancia" | "vencida" | "suspensa" | "cancelada";
@@ -140,7 +140,7 @@ export type Responsavel = { id?: number; nome: string; parentesco: string | null
 export type Aluno = {
   id: number; nome: string; apelido: string | null; nascimento: string | null; turma_id: number | null; turma: string | null;
   responsavel_nome: string | null; responsavel_telefone: string | null; email: string | null;
-  graduacao: string | null; observacoes: string | null; status: "ativo" | "afastado" | "inativo";
+  graduacao: string | null; categoria: string | null; observacoes: string | null; status: "ativo" | "afastado" | "inativo";
   responsaveis: Responsavel[];
   link_ativo: boolean; token_pais: string | null; autoriza_imagem: boolean | null;
 };

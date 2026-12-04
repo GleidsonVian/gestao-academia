@@ -13,6 +13,7 @@ const itens = [
   ["/chamada", "Chamada"],
   ["/uniformes", "Uniformes"],
   ["/relatorios", "Relatórios"],
+  ["/documentos", "Documentos"],
   ["/turmas", "Turmas"],
   ["/configuracoes", "Configurações"],
 ] as const;

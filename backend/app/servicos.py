@@ -93,8 +93,22 @@ def registrar_graduacao(db: Session, aluno: Aluno, nova: str | None):
         db.add(HistoricoGraduacao(aluno_id=aluno.id, graduacao=nova, data=date.today()))
 
 
+def grupos_da_academia(ac) -> list[dict]:
+    """Categorias de graduação da academia ([] = lista única em `graduacoes`)."""
+    return [{"nome": g["nome"], "graduacoes": list(g["graduacoes"])} for g in (ac.grupos_graduacao or [])]
+
+
+def graduacoes_do_aluno(ac, aluno: Aluno) -> list[str]:
+    """Lista de graduações em que o aluno se encaixa: a da sua categoria, ou a lista geral."""
+    for g in grupos_da_academia(ac):
+        if g["nome"] == aluno.categoria:
+            return g["graduacoes"]
+    return list(ac.graduacoes or [])
+
+
 def aluno_dict(a: Aluno) -> dict:
     return {
+        "categoria": a.categoria,
         "id": a.id,
         "nome": a.nome,
         "apelido": a.apelido,

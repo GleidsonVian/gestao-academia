@@ -177,6 +177,7 @@ def listar(status: str = "pendente", u: Usuario = Depends(usuario_atual), db: Se
 class AprovarIn(BaseModel):
     turma_id: int | None = None
     graduacao: str | None = None
+    categoria: str | None = None
 
 
 @router.post("/inscricoes/{insc_id}/aprovar")
@@ -188,7 +189,11 @@ def aprovar(insc_id: int, body: AprovarIn, u: Usuario = Depends(usuario_atual), 
         t = db.get(Turma, body.turma_id)
         if not t or t.academia_id != u.academia_id:
             raise HTTPException(400, "Turma inválida")
+    nomes = {g["nome"] for g in (u.academia.grupos_graduacao or [])}
+    if body.categoria and nomes and body.categoria not in nomes:
+        raise HTTPException(400, "Categoria inválida")
     aluno = Aluno(
+        categoria=(body.categoria or None) if nomes else None,
         academia_id=u.academia_id, turma_id=body.turma_id, nome=i.nome, nascimento=i.nascimento,
         responsavel_nome=i.responsavel_nome, responsavel_telefone=i.responsavel_telefone,
         graduacao=body.graduacao or None, observacoes=i.observacoes, autoriza_imagem=i.autoriza_imagem,

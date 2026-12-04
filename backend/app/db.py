@@ -57,8 +57,8 @@ def migrar():
 
     insp = inspect(engine)
     novas = {
-        "alunos": [("autoriza_imagem", "BOOLEAN"), ("apelido", "VARCHAR(80)")],
-        "academias": [("token_inscricao", "VARCHAR(64)"), ("contato_privacidade", "VARCHAR(200)"),
+        "alunos": [("autoriza_imagem", "BOOLEAN"), ("apelido", "VARCHAR(80)"), ("categoria", "VARCHAR(40)")],
+        "academias": [("grupos_graduacao", "JSON"), ("token_inscricao", "VARCHAR(64)"), ("contato_privacidade", "VARCHAR(200)"),
                       ("status_assinatura", "VARCHAR(12)"), ("acesso_ate", "DATE"),
                       ("valor_mensal_centavos", "INTEGER"),
                       ("cor_primaria", "VARCHAR(7)"), ("logo_tipo", "VARCHAR(80)"), ("logo_tamanho", "INTEGER"),

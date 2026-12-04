@@ -120,7 +120,7 @@ def ver_chamada(aula_id: int, u: Usuario = Depends(usuario_atual), db: Session =
     freq = contagens_por_aluno(db, [x.id for x in alunos])  # frequência acumulada (aulas realizadas)
     return {
         "aula": _dict(a),
-        "alunos": [{"id": x.id, "nome": x.nome, "apelido": x.apelido, "graduacao": x.graduacao,
+        "alunos": [{"id": x.id, "nome": x.nome, "apelido": x.apelido, "graduacao": x.graduacao, "categoria": x.categoria,
                     "situacao": x.status, "status": marcados.get(x.id), "frequencia": freq[x.id]} for x in alunos],
     }
 
@@ -182,7 +182,7 @@ def chamada_do_dia(data: date | None = None, turma_id: int | None = None, u: Usu
     freq = contagens_por_aluno(db, [x.id for x in alunos])
     return {
         "data": dia, "aula": _dict(a) if a else None,
-        "alunos": [{"id": x.id, "nome": x.nome, "apelido": x.apelido, "graduacao": x.graduacao, "situacao": x.status,
+        "alunos": [{"id": x.id, "nome": x.nome, "apelido": x.apelido, "graduacao": x.graduacao, "categoria": x.categoria, "situacao": x.status,
                     "status": marcados.get(x.id), "frequencia": freq[x.id]} for x in alunos],
     }
 
@@ -260,4 +260,46 @@ def destinatarios(aula_id: int, u: Usuario = Depends(usuario_atual), db: Session
     return {
         "aula": _dict(a), "academia": u.academia.nome, "total_alunos": len(alunos),
         "responsaveis": sorted(pessoas.values(), key=lambda p: p["nome"].lower()), "alunos_sem_contato": sem_contato,
+    }
+
+
+# ---------------------------------------------------------------- documentos (ex.: anexo de edital)
+@router.get("/documentos/presenca")
+def documento_presenca(de: date, ate: date, turma_id: int | None = None, categoria: str | None = None,
+                       u: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
+    """Lista de presença de um período: cada aula realizada vira uma coluna, cada aluno uma linha."""
+    if ate < de:
+        raise HTTPException(422, "A data final é anterior à inicial")
+    if (ate - de).days > 366:
+        raise HTTPException(422, "Escolha um período de até 1 ano")
+    _valida_turma(db, u, turma_id)
+    qa = select(Aula).where(Aula.academia_id == u.academia_id, Aula.status == "realizada", Aula.data >= de, Aula.data <= ate)
+    if turma_id:
+        qa = qa.where(Aula.turma_id == turma_id)
+    aulas = list(db.scalars(qa.order_by(Aula.data, Aula.hora, Aula.id)).all())
+    if len(aulas) > 62:
+        raise HTTPException(422, f"Há {len(aulas)} aulas nesse período; escolha um período menor (até 62 aulas por folha)")
+    marcas: dict[int, dict[int, str]] = {}
+    if aulas:
+        for aula_id, aluno_id, st in db.execute(select(Registro.aula_id, Registro.aluno_id, Registro.status)
+                                                .where(Registro.aula_id.in_([a.id for a in aulas]))):
+            marcas.setdefault(aluno_id, {})[aula_id] = st
+    qal = select(Aluno).where(Aluno.academia_id == u.academia_id,
+                              Aluno.status.in_(["ativo", "afastado"]) | Aluno.id.in_(list(marcas) or [0]))
+    if turma_id:
+        qal = qal.where(Aluno.turma_id == turma_id)
+    if categoria:
+        qal = qal.where(Aluno.categoria == categoria)
+    linhas = []
+    for al in db.scalars(qal.order_by(Aluno.nome)).all():
+        m = marcas.get(al.id, {})
+        p, f, j = (sum(1 for v in m.values() if v == s) for s in ("presente", "falta", "justificada"))
+        linhas.append({"id": al.id, "nome": al.nome, "apelido": al.apelido, "graduacao": al.graduacao, "categoria": al.categoria,
+                       "situacao": al.status, "marcas": {str(k): v for k, v in m.items()},
+                       "presentes": p, "faltas": f, "justificadas": j, "percentual": percentual(p, f)})
+    return {
+        "de": de, "ate": ate,
+        "aulas": [{"id": a.id, "data": a.data, "hora": a.hora, "turma": a.turma.nome if a.turma else None} for a in aulas],
+        "alunos": linhas,
+        "geral": percentual(sum(x["presentes"] for x in linhas), sum(x["faltas"] for x in linhas)),
     }

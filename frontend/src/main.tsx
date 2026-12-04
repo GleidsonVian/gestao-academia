@@ -19,6 +19,7 @@ import Privacidade from "./pages/Privacidade";
 import Admin from "./pages/Admin";
 import Uniformes from "./pages/Uniformes";
 import Renovar from "./pages/Renovar";
+import Documentos from "./pages/Documentos";
 import "./styles.css";
 
 function Protegido() {
@@ -44,6 +45,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="calendario" element={<Calendario />} />
             <Route path="chamada" element={<Chamada />} />
             <Route path="relatorios" element={<Relatorios />} />
+            <Route path="documentos" element={<Documentos />} />
             <Route path="uniformes" element={<Uniformes />} />
             <Route path="renovar" element={<Renovar />} />
             <Route path="turmas" element={<Turmas />} />

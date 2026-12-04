@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..assinatura import situacao
 from ..models import Academia, Aluno
-from ..servicos import aparencia, avaliacoes_do_aluno, frequencia, media_por_criterio, ultimas_presencas
+from ..servicos import aparencia, avaliacoes_do_aluno, graduacoes_do_aluno, frequencia, media_por_criterio, ultimas_presencas
 
 router = APIRouter(prefix="/publico", tags=["pais"])
 
@@ -26,7 +26,7 @@ def acompanhamento(token: str, db: Session = Depends(get_db)):
             "nome": a.nome, "apelido": a.apelido, "graduacao": a.graduacao,
             "turma": a.turma.nome if a.turma else None, "desde": a.criado_em,
         },
-        "academia": {"nome": ac.nome, "modalidade": ac.modalidade, "graduacoes": ac.graduacoes,
+        "academia": {"nome": ac.nome, "modalidade": ac.modalidade, "graduacoes": graduacoes_do_aluno(ac, a),
                      "contato_privacidade": ac.contato_privacidade},
         "aparencia": aparencia(ac),
         "frequencia": frequencia(db, a.id),

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, api, fmtData, pct, type Aula, type StatusChamada, type Turma } from "../api";
+import { useAuth } from "../auth";
 
 type Freq = { presentes: number; faltas: number; justificadas: number; percentual: number | null };
-type Linha = { id: number; nome: string; apelido: string | null; graduacao: string | null; situacao: string; status: StatusChamada | null; frequencia: Freq };
+type Linha = { id: number; nome: string; apelido: string | null; graduacao: string | null; categoria: string | null; situacao: string; status: StatusChamada | null; frequencia: Freq };
 type Dados = { data: string; aula: Aula | null; alunos: Linha[] };
 
 const OPCOES: { valor: StatusChamada; rotulo: string }[] = [
@@ -30,6 +31,9 @@ export default function Chamada() {
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [dados, setDados] = useState<Dados | null>(null);
   const [linhas, setLinhas] = useState<Linha[]>([]);
+  const { me } = useAuth();
+  const grupos = me!.academia.grupos;
+  const [cat, setCat] = useState("");
   const [busca, setBusca] = useState("");
   const [sujo, setSujo] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -80,7 +84,10 @@ export default function Chamada() {
     setMsg(""); setSujo(true);
     setLinhas((ls) => ls.map((l) => (l.id === id ? { ...l, status: l.status === status ? null : status } : l))); // tocar de novo desmarca
   };
-  const aplicar = (fn: (l: Linha) => StatusChamada | null) => { setMsg(""); setSujo(true); setLinhas((ls) => ls.map((l) => ({ ...l, status: fn(l) }))); };
+  const aplicar = (fn: (l: Linha) => StatusChamada | null) => {
+    setMsg(""); setSujo(true);
+    setLinhas((ls) => ls.map((l) => (!cat || l.categoria === cat ? { ...l, status: fn(l) } : l)));
+  };
 
   async function salvar(reativar = false): Promise<void> {
     const marcacoes = linhas.filter((l) => l.status).map((l) => ({ aluno_id: l.id, status: l.status! }));
@@ -104,7 +111,9 @@ export default function Chamada() {
   const conta = (s: StatusChamada) => linhas.filter((l) => l.status === s).length;
   const marcados = linhas.filter((l) => l.status).length;
   const f = busca.trim().toLowerCase();
-  const visiveis = useMemo(() => linhas.filter((l) => `${l.nome} ${l.apelido ?? ""}`.toLowerCase().includes(f)), [linhas, f]);
+  // com categoria escolhida, a tela, os atalhos e a folha impressa mostram só aquela categoria
+  const escopo = useMemo(() => (cat ? linhas.filter((l) => l.categoria === cat) : linhas), [linhas, cat]);
+  const visiveis = useMemo(() => escopo.filter((l) => `${l.nome} ${l.apelido ?? ""}`.toLowerCase().includes(f)), [escopo, f]);
   const aula = dados?.aula ?? null;
   const turmaNome = turmas.find((t) => String(t.id) === turmaId)?.nome ?? "todas as turmas";
 
@@ -151,9 +160,16 @@ export default function Chamada() {
 
           <div className="filtros">
             <input placeholder="Localizar aluno por nome ou apelido…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            {grupos.length > 0 && (
+              <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria">
+                <option value="">Todas as categorias</option>
+                {grupos.map((g) => <option key={g.nome}>{g.nome}</option>)}
+              </select>
+            )}
             <button onClick={() => aplicar(() => "presente")}>Todos presentes</button>
             <button onClick={() => aplicar((l) => l.status ?? "falta")}>Quem não marquei: falta</button>
             <button onClick={() => aplicar(() => null)} disabled={!marcados}>Limpar</button>
+            <button onClick={() => window.print()} disabled={!escopo.length} title="Imprime uma folha em papel para marcar à mão">🖨 Imprimir folha</button>
           </div>
 
           <div className="cartao">
@@ -191,6 +207,29 @@ export default function Chamada() {
             </button>
           </div>
           <p className="mudo">Frequência = presenças ÷ (presenças + faltas). Faltas justificadas ficam registradas, mas não entram no cálculo. Tocar de novo no botão marcado desmarca.</p>
+
+          {/* folha para papel: só aparece ao imprimir */}
+          <section className="folha-impressao">
+            <h1>Folha de chamada — {me!.academia.nome}</h1>
+            <p>
+              <b>Data:</b> {diaSemana(data)}, {fmtData(data)} &nbsp;·&nbsp; <b>Turma:</b> {turmaNome}
+              {cat && <> &nbsp;·&nbsp; <b>Categoria:</b> {cat}</>}
+            </p>
+            <table>
+              <thead><tr><th style={{ width: "6%" }}>Nº</th><th>Nome</th><th>Graduação</th><th className="c">Presente</th><th className="c">Falta</th><th className="c">Justif.</th></tr></thead>
+              <tbody>
+                {escopo.filter((l) => l.situacao === "ativo").map((l, i) => (
+                  <tr key={l.id}>
+                    <td>{i + 1}</td>
+                    <td>{l.nome}{l.apelido && ` (${l.apelido})`}</td>
+                    <td>{l.graduacao ?? ""}</td>
+                    <td className="c"><span className="caixa" /></td><td className="c"><span className="caixa" /></td><td className="c"><span className="caixa" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="rodape-folha">Marque com X. Depois lance no sistema em Chamada.</p>
+          </section>
         </>
       )}
     </>
